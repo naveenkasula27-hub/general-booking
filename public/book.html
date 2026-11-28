@@ -133,6 +133,36 @@
     font-weight: 600;
     color: var(--navy);
   }
+  #msg.success {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #DCFCE7;
+    color: #15803D;
+    padding: 14px 16px;
+    border-radius: 8px;
+    font-size: 0.92rem;
+  }
+  #msg.success .check {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: #16A34A;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    font-weight: 800;
+  }
+  #msg.error {
+    background: #FEE2E2;
+    color: #B91C1C;
+    padding: 14px 16px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+  }
   .result-row {
     margin-top: 12px;
     padding: 14px;
@@ -210,7 +240,7 @@
           <input type="text" name="customer_name" required>
         </label>
         <label>WhatsApp number (with country code)
-          <input type="tel" name="customer_phone" placeholder="91XXXXXXXXXX" required>
+          <input type="tel" name="customer_phone" value="91" placeholder="91XXXXXXXXXX" required>
         </label>
         <label id="serviceLabel" style="display:none;">Service
           <select name="service_name" id="serviceSelect"></select>
@@ -235,7 +265,7 @@
       <h1>Need to cancel?</h1>
       <p class="subtitle">Find your booking and request a cancellation.</p>
       <label>Your WhatsApp number
-        <input type="tel" id="lookupPhone" placeholder="91XXXXXXXXXX">
+        <input type="tel" id="lookupPhone" value="91" placeholder="91XXXXXXXXXX">
       </label>
       <button type="button" id="findBtn" class="secondary">Find my booking</button>
       <div id="lookupResults"></div>
@@ -336,6 +366,7 @@
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
+      msg.className = "";
       if (!appointmentSlot.value) {
         msg.textContent = "Please pick a time slot.";
         return;
@@ -350,11 +381,13 @@
           body: JSON.stringify(data)
         });
         if (!res.ok) throw new Error((await res.json()).error || "Failed");
-        msg.textContent = "Booked! You'll get a WhatsApp confirmation shortly.";
+        msg.className = "success";
+        msg.innerHTML = '<span class="check">&#10003;</span><span>Booked! You\'ll get a WhatsApp confirmation shortly.</span>';
         form.reset();
         dateInput.value = todayStr;
         loadSlots();
       } catch (err) {
+        msg.className = "error";
         msg.textContent = "Could not book: " + err.message;
       }
     });
