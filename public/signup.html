@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/23.8.2/css/intlTelInput.css">
 <style>
   :root {
     --navy: #14213D; --orange: #FF6A1F; --slate: #6B7280;
@@ -40,6 +41,12 @@
     color: var(--navy); background: var(--cloud); box-sizing: border-box;
   }
   input:focus, select:focus { outline: none; border-color: var(--orange); background: var(--white); }
+  .iti { width: 100%; margin-top: 6px; }
+  .iti input { margin-top: 0; }
+  .iti__flag { background-image: url("https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/23.8.2/img/flags.png") !important; }
+  @media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+    .iti__flag { background-image: url("https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/23.8.2/img/flags@2x.png") !important; }
+  }
   .slug-preview { margin-top: 6px; font-size: 0.78rem; color: var(--slate); }
   .slug-preview strong { color: var(--orange); }
   button {
@@ -71,7 +78,7 @@
           <input type="email" name="owner_email" required>
         </label>
         <label>Your WhatsApp number (with country code)
-          <input type="tel" name="owner_phone" value="91" placeholder="91XXXXXXXXXX">
+          <input type="tel" id="ownerPhoneInput" name="owner_phone" placeholder="XXXXXXXXXX">
         </label>
         <div style="display:flex; gap:10px;">
           <label style="flex:1;">Opens at
@@ -104,7 +111,15 @@
     </div>
   </div>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/23.8.2/js/intlTelInput.min.js"></script>
   <script>
+    const ownerPhoneIti = window.intlTelInput(document.getElementById("ownerPhoneInput"), {
+      initialCountry: "in",
+      preferredCountries: ["in"],
+      separateDialCode: true,
+      utilsScript: "https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/23.8.2/js/utils.js"
+    });
+
     const businessName = document.getElementById("businessName");
     const slugInput = document.getElementById("slugInput");
     const slugPreview = document.getElementById("slugPreview");
@@ -140,6 +155,17 @@
       e.preventDefault();
       const data = Object.fromEntries(new FormData(form).entries());
       msg.textContent = "";
+
+      // owner_phone is optional — only replace it if something was actually typed
+      if (document.getElementById("ownerPhoneInput").value.trim()) {
+        if (!ownerPhoneIti.isValidNumber()) {
+          msg.textContent = "Please enter a valid WhatsApp number, or leave it blank.";
+          return;
+        }
+        data.owner_phone = ownerPhoneIti.getNumber().replace(/^\+/, "").replace(/\s/g, "");
+      } else {
+        data.owner_phone = "";
+      }
 
       try {
         const res = await fetch("/api/signup", {

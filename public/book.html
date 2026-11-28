@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/23.8.2/css/intlTelInput.css">
 <style>
   :root {
     --navy: #14213D;
@@ -104,6 +105,14 @@
     outline: none;
     border-color: var(--orange);
     background: var(--white);
+  }
+  .iti { width: 100%; margin-top: 6px; }
+  .iti input { margin-top: 0; }
+  /* This cdnjs build's CSS points flag icons at a .webp file that was never
+     published there, so force the .png sprite that does exist instead. */
+  .iti__flag { background-image: url("https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/23.8.2/img/flags.png") !important; }
+  @media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+    .iti__flag { background-image: url("https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/23.8.2/img/flags@2x.png") !important; }
   }
   button {
     margin-top: 22px;
@@ -240,7 +249,7 @@
           <input type="text" name="customer_name" required>
         </label>
         <label>WhatsApp number (with country code)
-          <input type="tel" name="customer_phone" value="91" placeholder="91XXXXXXXXXX" required>
+          <input type="tel" id="customerPhoneInput" name="customer_phone" placeholder="XXXXXXXXXX" required>
         </label>
         <label id="serviceLabel" style="display:none;">Service
           <select name="service_name" id="serviceSelect"></select>
@@ -265,7 +274,7 @@
       <h1>Need to cancel?</h1>
       <p class="subtitle">Find your booking and request a cancellation.</p>
       <label>Your WhatsApp number
-        <input type="tel" id="lookupPhone" value="91" placeholder="91XXXXXXXXXX">
+        <input type="tel" id="lookupPhone" placeholder="XXXXXXXXXX">
       </label>
       <button type="button" id="findBtn" class="secondary">Find my booking</button>
       <div id="lookupResults"></div>
@@ -276,9 +285,25 @@
     </footer>
   </div>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/23.8.2/js/intlTelInput.min.js"></script>
   <script>
     // The slug is the first path segment: /salon-x/book -> "salon-x"
     const slug = window.location.pathname.split("/").filter(Boolean)[0] || "demo";
+
+    // Phone fields: flag + country-code picker, defaulting to India (+91),
+    // editable for international customers.
+    const customerPhoneIti = window.intlTelInput(document.getElementById("customerPhoneInput"), {
+      initialCountry: "in",
+      preferredCountries: ["in"],
+      separateDialCode: true,
+      utilsScript: "https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/23.8.2/js/utils.js"
+    });
+    const lookupPhoneIti = window.intlTelInput(document.getElementById("lookupPhone"), {
+      initialCountry: "in",
+      preferredCountries: ["in"],
+      separateDialCode: true,
+      utilsScript: "https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/23.8.2/js/utils.js"
+    });
 
     const pageTitle = document.getElementById("pageTitle");
     const pageSubtitle = document.getElementById("pageSubtitle");
@@ -372,6 +397,12 @@
         return;
       }
       const data = Object.fromEntries(new FormData(form).entries());
+      data.customer_phone = customerPhoneIti.getNumber().replace(/^\+/, "").replace(/\s/g, "");
+      if (!data.customer_phone || !customerPhoneIti.isValidNumber()) {
+        msg.className = "error";
+        msg.textContent = "Please enter a valid WhatsApp number.";
+        return;
+      }
       msg.textContent = "Booking...";
 
       try {
@@ -397,8 +428,11 @@
     const lookupResults = document.getElementById("lookupResults");
 
     findBtn.addEventListener("click", async () => {
-      const phone = lookupPhone.value.trim();
-      if (!phone) return;
+      const phone = lookupPhoneIti.getNumber().replace(/^\+/, "").replace(/\s/g, "");
+      if (!phone || !lookupPhoneIti.isValidNumber()) {
+        lookupResults.innerHTML = '<div class="result-row">Please enter a valid WhatsApp number.</div>';
+        return;
+      }
       lookupResults.innerHTML = '<div class="result-row">Looking up...</div>';
 
       const res = await fetch(`/api/${encodeURIComponent(slug)}/bookings/by-phone/${encodeURIComponent(phone)}`);
