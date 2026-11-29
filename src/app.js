@@ -105,18 +105,24 @@ app.get("/api/:slug/info", async (req, res) => {
   res.json({
     business_name: business.business_name,
     slug: business.slug,
-    services: business.services.map((s) => ({ id: s._id, name: s.name, price: s.price }))
+    services: business.services.map((s) => ({ id: s._id, name: s.name, price: s.price })),
+    staff: business.staff.map((s) => ({ id: s._id, name: s.name }))
   });
 });
 
 // Lists bookable slots for a given date, marking which are already full.
+// If the business has staff, capacity is checked per staff member (not shared),
+// so pass ?staff=Name to see that person's own availability.
 app.get("/api/:slug/available-slots", async (req, res) => {
   const business = await Business.findOne({ slug: req.params.slug });
   if (!business) return res.status(404).json({ error: "No business found for that link" });
 
-  const { date } = req.query;
+  const { date, staff } = req.query;
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     return res.status(400).json({ error: "date is required, format YYYY-MM-DD" });
+  }
+  if (business.staff.length > 0 && !staff) {
+    return res.status(400).json({ error: "staff is required for this business" });
   }
 
   const slots = generateSlotsForDate(business, date);
@@ -125,11 +131,13 @@ app.get("/api/:slug/available-slots", async (req, res) => {
   const results = await Promise.all(slots.map(async (slot) => {
     if (slot.isPast) return { ...slot, full: true };
     const at = combineDateTime(date, slot.time);
-    const count = await Booking.countDocuments({
+    const query = {
       business: business._id,
       appointment_at: at,
       status: { $ne: "booking_cancelled" }
-    });
+    };
+    if (staff) query.staff_name = staff;
+    const count = await Booking.countDocuments(query);
     return { ...slot, full: count >= capacity };
   }));
 
@@ -141,9 +149,12 @@ app.post("/api/:slug/bookings", async (req, res) => {
     const business = await Business.findOne({ slug: req.params.slug });
     if (!business) return res.status(404).json({ error: "No business found for that link" });
 
-    const { customer_name, customer_phone, customer_email, service_name, appointment_date, appointment_slot } = req.body;
+    const { customer_name, customer_phone, customer_email, service_name, staff_name, appointment_date, appointment_slot } = req.body;
     if (!customer_name || !customer_phone || !appointment_date || !appointment_slot) {
       return res.status(400).json({ error: "customer_name, customer_phone, appointment_date and appointment_slot are required" });
+    }
+    if (business.staff.length > 0 && !staff_name) {
+      return res.status(400).json({ error: "Please choose who you'd like to book with" });
     }
 
     const appointment_at = combineDateTime(appointment_date, appointment_slot);
@@ -151,17 +162,19 @@ app.post("/api/:slug/bookings", async (req, res) => {
 
     // Re-check capacity server-side (the slots list the customer saw may be stale)
     const capacity = business.slot_capacity || 1;
-    const existingCount = await Booking.countDocuments({
+    const capacityQuery = {
       business: business._id,
       appointment_at,
       status: { $ne: "booking_cancelled" }
-    });
+    };
+    if (staff_name) capacityQuery.staff_name = staff_name;
+    const existingCount = await Booking.countDocuments(capacityQuery);
     if (existingCount >= capacity) {
       return res.status(409).json({ error: "That time slot just got booked by someone else — please pick another." });
     }
 
     const booking = await Booking.create({
-      business: business._id, customer_name, customer_phone, customer_email, service_name,
+      business: business._id, customer_name, customer_phone, customer_email, service_name, staff_name,
       appointment_time, appointment_at
     });
     await notifyEngine("booking_confirmed", booking, business);
@@ -369,6 +382,33 @@ app.delete("/api/dashboard/services/:id", requireAuth, async (req, res) => {
   business.services = business.services.filter((s) => s._id.toString() !== req.params.id);
   await business.save();
   res.json(business.services.map((s) => ({ id: s._id, name: s.name, price: s.price })));
+});
+
+app.get("/api/dashboard/staff", requireAuth, async (req, res) => {
+  const business = await Business.findById(req.businessId);
+  if (!business) return res.status(401).json({ error: "Not logged in" });
+  res.json(business.staff.map((s) => ({ id: s._id, name: s.name })));
+});
+
+app.post("/api/dashboard/staff", requireAuth, async (req, res) => {
+  const { name } = req.body;
+  if (!name) return res.status(400).json({ error: "name is required" });
+
+  const business = await Business.findById(req.businessId);
+  if (!business) return res.status(401).json({ error: "Not logged in" });
+
+  business.staff.push({ name });
+  await business.save();
+  res.status(201).json(business.staff.map((s) => ({ id: s._id, name: s.name })));
+});
+
+app.delete("/api/dashboard/staff/:id", requireAuth, async (req, res) => {
+  const business = await Business.findById(req.businessId);
+  if (!business) return res.status(401).json({ error: "Not logged in" });
+
+  business.staff = business.staff.filter((s) => s._id.toString() !== req.params.id);
+  await business.save();
+  res.json(business.staff.map((s) => ({ id: s._id, name: s.name })));
 });
 
 app.get("/api/dashboard/bookings", requireAuth, async (req, res) => {

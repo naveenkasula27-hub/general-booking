@@ -24,6 +24,12 @@ const businessSchema = new mongoose.Schema({
   services: [{
     name: { type: String, required: true, trim: true },
     price: { type: String, default: "" } // free text, e.g. "₹500" — kept simple, no currency logic
+  }],
+
+  // Staff/providers. Each shares the business's working hours, but has their
+  // own independent slot capacity — so multiple staff can hold the same time.
+  staff: [{
+    name: { type: String, required: true, trim: true }
   }]
 }, { timestamps: true });
 

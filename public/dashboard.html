@@ -98,6 +98,7 @@
   .card-schedule { background: #EEF2FF; }
   .card-bookings { background: var(--white); }
   .card-services { background: #F0FDF6; }
+  .card-staff { background: #ECFEFF; }
   .card-settings { background: #FDF4FF; }
   .week-tile {
     background: var(--white);
@@ -288,6 +289,16 @@
       </form>
     </div>
 
+    <div class="table-card card-staff" style="margin-top:20px; padding:20px;">
+      <h2 style="font-family:'Poppins',sans-serif; font-size:1rem; margin:0 0 4px;">🧑‍💼 Staff</h2>
+      <p style="font-size:0.82rem; color:var(--slate); margin:0 0 14px;">Add the people customers can choose to book with. Each staff member keeps their own independent availability. Leave empty to hide the staff picker on your booking page.</p>
+      <div id="staffList" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;"></div>
+      <form id="staffForm" style="display:flex; gap:8px; flex-wrap:wrap;">
+        <input type="text" id="staffName" placeholder="Staff name, e.g. Priya" required style="flex:1; min-width:160px; padding:9px 12px; border-radius:7px; border:1.5px solid #E5E7EB; font-family:'Lato',sans-serif;">
+        <button type="submit" style="padding:9px 18px; border-radius:7px; border:none; background:var(--orange); color:var(--navy); font-family:'Poppins',sans-serif; font-weight:600; font-size:0.85rem; cursor:pointer;">Add</button>
+      </form>
+    </div>
+
     <div class="table-card card-settings" style="margin-top:20px; padding:20px;">
       <h2 style="font-family:'Poppins',sans-serif; font-size:1rem; margin:0 0 4px;">⚙️ Schedule settings</h2>
       <p style="font-size:0.82rem; color:var(--slate); margin:0 0 14px;">Controls the time slots customers see on your booking page.</p>
@@ -421,7 +432,7 @@
           row.innerHTML = `<span class="slot-time">${slot.time12}</span><span class="slot-free">&mdash; free &mdash;</span>`;
         } else {
           const info = slot.bookings.map((b) =>
-            `<div class="slot-info"><strong>${b.customer_name}</strong>${b.service_name ? ` &middot; ${b.service_name}` : ""} <span>${b.customer_phone}</span></div>`
+            `<div class="slot-info"><strong>${b.customer_name}</strong>${b.service_name ? ` &middot; ${b.service_name}` : ""}${b.staff_name ? ` &middot; ${b.staff_name}` : ""} <span>${b.customer_phone}</span></div>`
           ).join("");
           row.innerHTML = `<span class="slot-time">${slot.time12}</span>${info}`;
         }
@@ -527,6 +538,49 @@
       loadServices();
     });
 
+    const staffList = document.getElementById("staffList");
+    const staffForm = document.getElementById("staffForm");
+
+    async function loadStaff() {
+      const res = await fetch("/api/dashboard/staff");
+      const staff = await res.json();
+      staffList.innerHTML = "";
+
+      if (staff.length === 0) {
+        staffList.innerHTML = '<span style="font-size:0.82rem; color:var(--slate);">No staff added yet.</span>';
+        return;
+      }
+
+      staff.forEach((s) => {
+        const pill = document.createElement("span");
+        pill.style.cssText = "display:inline-flex; align-items:center; gap:6px; background:var(--cloud); border:1.5px solid #E5E7EB; border-radius:20px; padding:6px 10px 6px 12px; font-size:0.82rem;";
+        pill.innerHTML = `<span>${s.name}</span>`;
+        const delBtn = document.createElement("button");
+        delBtn.textContent = "×";
+        delBtn.style.cssText = "border:none; background:none; color:var(--red); font-size:1rem; cursor:pointer; line-height:1; padding:0;";
+        delBtn.addEventListener("click", async () => {
+          await fetch(`/api/dashboard/staff/${s.id}`, { method: "DELETE" });
+          loadStaff();
+        });
+        pill.appendChild(delBtn);
+        staffList.appendChild(pill);
+      });
+    }
+
+    staffForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("staffName").value.trim();
+      if (!name) return;
+
+      await fetch("/api/dashboard/staff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name })
+      });
+      staffForm.reset();
+      loadStaff();
+    });
+
     // ---------- Schedule settings ----------
     const settingsForm = document.getElementById("settingsForm");
     const settingsMsg = document.getElementById("settingsMsg");
@@ -586,7 +640,7 @@
       bookings.forEach((b) => {
         const tr = document.createElement("tr");
         tr.innerHTML = `
-          <td>${b.customer_name}${b.service_name ? `<br><span style="color:var(--orange); font-size:0.78rem; font-weight:600;">${b.service_name}</span>` : ""}</td>
+          <td>${b.customer_name}${b.service_name ? `<br><span style="color:var(--orange); font-size:0.78rem; font-weight:600;">${b.service_name}</span>` : ""}${b.staff_name ? `<br><span style="color:var(--slate); font-size:0.78rem;">${b.staff_name}</span>` : ""}</td>
           <td>${b.customer_phone}${b.customer_email ? `<br><span style="color:var(--slate); font-size:0.78rem;">${b.customer_email}</span>` : ""}</td>
           <td>${b.appointment_time}</td>
           <td><span class="pill pill-${b.status}">${b.status.replace(/_/g, " ")}</span></td>
@@ -638,7 +692,7 @@
     }
 
     document.getElementById("refresh").addEventListener("click", load);
-    checkAuth().then((ok) => { if (ok) { load(); loadServices(); loadDaySchedule(); loadWeekStrip(); loadAnalytics(); loadSettings(); } });
+    checkAuth().then((ok) => { if (ok) { load(); loadServices(); loadStaff(); loadDaySchedule(); loadWeekStrip(); loadAnalytics(); loadSettings(); } });
   </script>
 </body>
 </html>

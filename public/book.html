@@ -254,6 +254,9 @@
         <label id="serviceLabel" style="display:none;">Service
           <select name="service_name" id="serviceSelect"></select>
         </label>
+        <label id="staffLabel" style="display:none;">Who would you like to book with?
+          <select name="staff_name" id="staffSelect"></select>
+        </label>
         <label>Email (optional &mdash; we'll send a copy of your confirmation)
           <input type="email" name="customer_email" placeholder="you@example.com">
         </label>
@@ -307,6 +310,7 @@
 
     const pageTitle = document.getElementById("pageTitle");
     const pageSubtitle = document.getElementById("pageSubtitle");
+    let hasStaff = false;
 
     fetch(`/api/${encodeURIComponent(slug)}/info`)
       .then((res) => {
@@ -328,6 +332,21 @@
           });
           serviceLabel.style.display = "block";
         }
+
+        if (biz.staff && biz.staff.length > 0) {
+          const staffLabel = document.getElementById("staffLabel");
+          const staffSelect = document.getElementById("staffSelect");
+          biz.staff.forEach((s) => {
+            const opt = document.createElement("option");
+            opt.value = s.name;
+            opt.textContent = s.name;
+            staffSelect.appendChild(opt);
+          });
+          staffLabel.style.display = "block";
+          hasStaff = true;
+          staffSelect.addEventListener("change", loadSlots);
+        }
+        loadSlots();
       })
       .catch(() => {
         pageTitle.textContent = "Booking page not found";
@@ -355,9 +374,20 @@
       if (!date) return;
 
       appointmentDate.value = date;
+
+      let staffParam = "";
+      if (hasStaff) {
+        const staffSelect = document.getElementById("staffSelect");
+        if (!staffSelect.value) {
+          slotsBox.textContent = "Please choose who you'd like to book with.";
+          return;
+        }
+        staffParam = `&staff=${encodeURIComponent(staffSelect.value)}`;
+      }
+
       slotsBox.textContent = "Loading times...";
 
-      const res = await fetch(`/api/${encodeURIComponent(slug)}/available-slots?date=${encodeURIComponent(date)}`);
+      const res = await fetch(`/api/${encodeURIComponent(slug)}/available-slots?date=${encodeURIComponent(date)}${staffParam}`);
       const slots = await res.json();
       slotsBox.innerHTML = "";
 
@@ -387,7 +417,6 @@
     }
 
     dateInput.addEventListener("change", loadSlots);
-    loadSlots();
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
