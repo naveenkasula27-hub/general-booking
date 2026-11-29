@@ -24,39 +24,41 @@
   body {
     margin: 0;
     font-family: 'Lato', sans-serif;
-    background: var(--cloud);
+    background: linear-gradient(180deg, var(--pale-orange) 0%, var(--cloud) 220px, var(--cloud) 100%);
     color: var(--navy);
     min-height: 100vh;
   }
-  .page { max-width: 1040px; margin: 0 auto; padding: 24px 20px 60px; }
+  .page { max-width: 1040px; margin: 0 auto; padding: 0 20px 60px; }
   .topbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
-    margin-bottom: 20px;
+    gap: 12px;
+    margin: 0 -20px 24px;
+    padding: 18px 20px;
+    background: var(--navy);
   }
-  .topbar img { height: 26px; width: auto; }
+  .topbar img { height: 26px; width: auto; filter: brightness(0) invert(1); }
   .topbar h1 {
     font-family: 'Poppins', sans-serif;
     font-weight: 700;
     font-size: 1.15rem;
     margin: 0 0 0 4px;
-    color: var(--navy);
+    color: var(--white);
   }
   .topbar .spacer { flex: 1; }
   #refresh {
     padding: 9px 18px;
     border-radius: 8px;
-    border: 1.5px solid var(--navy);
-    background: var(--white);
-    color: var(--navy);
+    border: 1.5px solid rgba(255,255,255,0.3);
+    background: transparent;
+    color: var(--white);
     font-family: 'Poppins', sans-serif;
     font-weight: 600;
     font-size: 0.85rem;
     cursor: pointer;
   }
-  #refresh:hover { background: var(--navy); color: var(--white); }
+  #refresh:hover { background: var(--orange); border-color: var(--orange); color: var(--navy); }
   .day-nav-btn {
     width: 34px; height: 34px; border-radius: 7px; border: 1.5px solid #E5E7EB;
     background: var(--white); color: var(--navy); font-family: 'Poppins', sans-serif;
@@ -76,19 +78,20 @@
   #logout {
     padding: 9px 16px;
     border-radius: 8px;
-    border: 1.5px solid #E5E7EB;
-    background: var(--white);
-    color: var(--slate);
+    border: 1.5px solid rgba(255,255,255,0.3);
+    background: transparent;
+    color: rgba(255,255,255,0.8);
     font-family: 'Poppins', sans-serif;
     font-weight: 600;
     font-size: 0.85rem;
     cursor: pointer;
   }
-  #logout:hover { border-color: var(--red); color: var(--red); }
-  .biz-name { color: var(--slate); font-weight: 400; }
+  #logout:hover { border-color: var(--red); color: var(--red); background: var(--white); }
+  .biz-name { color: rgba(255,255,255,0.65); font-weight: 400; }
   .table-card {
     background: var(--white);
     border-radius: 12px;
+    border-top: 4px solid var(--orange);
     box-shadow: 0 1px 3px rgba(20, 33, 61, 0.08), 0 8px 24px rgba(20, 33, 61, 0.06);
     overflow: hidden;
   }
