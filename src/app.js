@@ -209,6 +209,44 @@ app.post("/api/:slug/bookings/:id/request-cancellation", async (req, res) => {
 
 // ---------- Owner-only dashboard routes (login required) ----------
 
+app.get("/api/dashboard/settings", requireAuth, async (req, res) => {
+  const business = await Business.findById(req.businessId);
+  if (!business) return res.status(401).json({ error: "Not logged in" });
+  res.json({
+    business_name: business.business_name,
+    slug: business.slug,
+    owner_phone: business.owner_phone,
+    working_hours_start: business.working_hours_start,
+    working_hours_end: business.working_hours_end,
+    slot_duration_minutes: business.slot_duration_minutes,
+    slot_capacity: business.slot_capacity,
+    reminder_hours_before: business.reminder_hours_before
+  });
+});
+
+app.patch("/api/dashboard/settings", requireAuth, async (req, res) => {
+  try {
+    const business = await Business.findById(req.businessId);
+    if (!business) return res.status(401).json({ error: "Not logged in" });
+
+    const { business_name, owner_phone, working_hours_start, working_hours_end, slot_duration_minutes, slot_capacity, reminder_hours_before } = req.body;
+
+    if (business_name) business.business_name = business_name;
+    if (owner_phone !== undefined) business.owner_phone = owner_phone;
+    if (working_hours_start) business.working_hours_start = working_hours_start;
+    if (working_hours_end) business.working_hours_end = working_hours_end;
+    if (slot_duration_minutes) business.slot_duration_minutes = Number(slot_duration_minutes);
+    if (slot_capacity) business.slot_capacity = Number(slot_capacity);
+    if (reminder_hours_before !== undefined) business.reminder_hours_before = Number(reminder_hours_before);
+
+    await business.save();
+    res.json({ ok: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Could not save settings" });
+  }
+});
+
 app.get("/api/dashboard/analytics", requireAuth, async (req, res) => {
   const businessId = req.businessId;
   const now = new Date();
@@ -240,6 +278,41 @@ app.get("/api/dashboard/analytics", requireAuth, async (req, res) => {
     by_status,
     top_services: topServices.map((t) => ({ name: t._id, count: t.count }))
   });
+});
+
+// Week glance: 7 consecutive days starting at `start`, each with a booking count.
+app.get("/api/dashboard/week-schedule", requireAuth, async (req, res) => {
+  const business = await Business.findById(req.businessId);
+  if (!business) return res.status(401).json({ error: "Not logged in" });
+
+  const { start } = req.query;
+  if (!start || !/^\d{4}-\d{2}-\d{2}$/.test(start)) {
+    return res.status(400).json({ error: "start is required, format YYYY-MM-DD" });
+  }
+
+  const [y, m, d] = start.split("-").map(Number);
+  const days = [];
+  for (let i = 0; i < 7; i++) {
+    const dayDate = new Date(y, m - 1, d + i);
+    const dateStr = `${dayDate.getFullYear()}-${String(dayDate.getMonth() + 1).padStart(2, "0")}-${String(dayDate.getDate()).padStart(2, "0")}`;
+    const dayStart = combineDateTime(dateStr, "00:00");
+    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+
+    const count = await Booking.countDocuments({
+      business: business._id,
+      appointment_at: { $gte: dayStart, $lt: dayEnd },
+      status: { $ne: "booking_cancelled" }
+    });
+
+    days.push({
+      date: dateStr,
+      weekday: dayDate.toLocaleDateString("en-IN", { weekday: "short" }),
+      day_num: dayDate.getDate(),
+      count
+    });
+  }
+
+  res.json(days);
 });
 
 // Day schedule: every working-hour slot for that date, with whatever booking sits in it (if any).

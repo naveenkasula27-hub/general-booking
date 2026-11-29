@@ -98,6 +98,25 @@
   .card-schedule { background: #EEF2FF; }
   .card-bookings { background: var(--white); }
   .card-services { background: #F0FDF6; }
+  .card-settings { background: #FDF4FF; }
+  .week-tile {
+    background: var(--white);
+    border: 1.5px solid #EEF0F3;
+    border-radius: 8px;
+    padding: 10px 6px;
+    text-align: center;
+    cursor: pointer;
+  }
+  .week-tile:hover { border-color: var(--orange); }
+  .week-tile.selected { background: var(--navy); border-color: var(--navy); }
+  .week-tile.selected .week-tile-day, .week-tile.selected .week-tile-date { color: var(--white); }
+  .week-tile.today .week-tile-date { color: var(--orange); }
+  .week-tile-day { font-size: 0.68rem; color: var(--slate); font-family: 'Poppins', sans-serif; font-weight: 600; text-transform: uppercase; }
+  .week-tile-date { font-family: 'Poppins', sans-serif; font-weight: 800; font-size: 1.1rem; color: var(--navy); margin: 2px 0; }
+  .week-tile-count { font-size: 0.68rem; color: var(--slate); }
+  .week-tile.selected .week-tile-count { color: rgba(255,255,255,0.7); }
+  .week-tile-count.has-bookings { color: var(--orange); font-weight: 700; }
+  .week-tile.selected .week-tile-count.has-bookings { color: var(--amber); }
   table { width: 100%; border-collapse: collapse; }
   thead th {
     text-align: left;
@@ -228,6 +247,15 @@
 
     <div class="table-card card-schedule" style="margin-bottom:20px; padding:20px;">
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+        <h2 style="font-family:'Poppins',sans-serif; font-size:1rem; margin:0;">📆 This week</h2>
+        <div style="margin-left:auto; display:flex; gap:8px; align-items:center;">
+          <button id="weekPrev" class="day-nav-btn">&larr;</button>
+          <button id="weekNext" class="day-nav-btn">&rarr;</button>
+        </div>
+      </div>
+      <div id="weekStrip" style="display:grid; grid-template-columns:repeat(7, 1fr); gap:8px; margin-bottom:20px;"></div>
+
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
         <h2 style="font-family:'Poppins',sans-serif; font-size:1rem; margin:0;">🗓️ Day schedule</h2>
         <div style="margin-left:auto; display:flex; gap:8px; align-items:center;">
           <button id="dayPrev" class="day-nav-btn">&larr;</button>
@@ -257,6 +285,41 @@
         <input type="text" id="serviceName" placeholder="Service name, e.g. Haircut" required style="flex:1; min-width:160px; padding:9px 12px; border-radius:7px; border:1.5px solid #E5E7EB; font-family:'Lato',sans-serif;">
         <input type="text" id="servicePrice" placeholder="Price (optional), e.g. ₹500" style="flex:1; min-width:140px; padding:9px 12px; border-radius:7px; border:1.5px solid #E5E7EB; font-family:'Lato',sans-serif;">
         <button type="submit" style="padding:9px 18px; border-radius:7px; border:none; background:var(--orange); color:var(--navy); font-family:'Poppins',sans-serif; font-weight:600; font-size:0.85rem; cursor:pointer;">Add</button>
+      </form>
+    </div>
+
+    <div class="table-card card-settings" style="margin-top:20px; padding:20px;">
+      <h2 style="font-family:'Poppins',sans-serif; font-size:1rem; margin:0 0 4px;">⚙️ Schedule settings</h2>
+      <p style="font-size:0.82rem; color:var(--slate); margin:0 0 14px;">Controls the time slots customers see on your booking page.</p>
+      <form id="settingsForm">
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+          <label style="flex:1; min-width:140px; font-family:'Poppins',sans-serif; font-weight:600; font-size:0.8rem;">Opens at
+            <input type="time" id="settingsOpen" style="width:100%; margin-top:4px; padding:9px 12px; border-radius:7px; border:1.5px solid #E5E7EB; font-family:'Lato',sans-serif; box-sizing:border-box;">
+          </label>
+          <label style="flex:1; min-width:140px; font-family:'Poppins',sans-serif; font-weight:600; font-size:0.8rem;">Closes at
+            <input type="time" id="settingsClose" style="width:100%; margin-top:4px; padding:9px 12px; border-radius:7px; border:1.5px solid #E5E7EB; font-family:'Lato',sans-serif; box-sizing:border-box;">
+          </label>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+          <label style="flex:1; min-width:140px; font-family:'Poppins',sans-serif; font-weight:600; font-size:0.8rem;">Slot length
+            <select id="settingsDuration" style="width:100%; margin-top:4px; padding:9px 12px; border-radius:7px; border:1.5px solid #E5E7EB; font-family:'Lato',sans-serif; box-sizing:border-box;">
+              <option value="15">15 min</option>
+              <option value="30">30 min</option>
+              <option value="45">45 min</option>
+              <option value="60">60 min</option>
+            </select>
+          </label>
+          <label style="flex:1; min-width:140px; font-family:'Poppins',sans-serif; font-weight:600; font-size:0.8rem;">Bookings per slot
+            <input type="number" id="settingsCapacity" min="1" max="50" style="width:100%; margin-top:4px; padding:9px 12px; border-radius:7px; border:1.5px solid #E5E7EB; font-family:'Lato',sans-serif; box-sizing:border-box;">
+          </label>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+          <label style="flex:1; min-width:140px; font-family:'Poppins',sans-serif; font-weight:600; font-size:0.8rem;">Reminder sent (hours before)
+            <input type="number" id="settingsReminderHours" min="1" max="72" style="width:100%; margin-top:4px; padding:9px 12px; border-radius:7px; border:1.5px solid #E5E7EB; font-family:'Lato',sans-serif; box-sizing:border-box;">
+          </label>
+        </div>
+        <button type="submit" style="padding:9px 18px; border-radius:7px; border:none; background:var(--orange); color:var(--navy); font-family:'Poppins',sans-serif; font-weight:600; font-size:0.85rem; cursor:pointer;">Save settings</button>
+        <span id="settingsMsg" style="margin-left:10px; font-size:0.82rem; font-weight:600;"></span>
       </form>
     </div>
 
@@ -366,17 +429,58 @@
       });
     }
 
-    dayDate.addEventListener("change", loadDaySchedule);
+    dayDate.addEventListener("change", () => { loadDaySchedule(); loadWeekStrip(); });
     document.getElementById("dayPrev").addEventListener("click", () => {
       const d = new Date(dayDate.value); d.setDate(d.getDate() - 1);
-      dayDate.value = toDateStr(d); loadDaySchedule();
+      dayDate.value = toDateStr(d); loadDaySchedule(); loadWeekStrip();
     });
     document.getElementById("dayNext").addEventListener("click", () => {
       const d = new Date(dayDate.value); d.setDate(d.getDate() + 1);
-      dayDate.value = toDateStr(d); loadDaySchedule();
+      dayDate.value = toDateStr(d); loadDaySchedule(); loadWeekStrip();
     });
     document.getElementById("dayToday").addEventListener("click", () => {
-      dayDate.value = toDateStr(new Date()); loadDaySchedule();
+      dayDate.value = toDateStr(new Date()); loadDaySchedule(); loadWeekStrip();
+    });
+
+    // ---------- Week glance ----------
+    const weekStrip = document.getElementById("weekStrip");
+    let weekStart = new Date();
+
+    async function loadWeekStrip() {
+      const startStr = toDateStr(weekStart);
+      const res = await fetch(`/api/dashboard/week-schedule?start=${encodeURIComponent(startStr)}`);
+      if (res.status === 401) { window.location.href = "/login.html"; return; }
+      const days = await res.json();
+      weekStrip.innerHTML = "";
+
+      const todayStr = toDateStr(new Date());
+
+      days.forEach((day) => {
+        const tile = document.createElement("div");
+        tile.className = "week-tile"
+          + (day.date === dayDate.value ? " selected" : "")
+          + (day.date === todayStr ? " today" : "");
+        tile.innerHTML = `
+          <div class="week-tile-day">${day.weekday}</div>
+          <div class="week-tile-date">${day.day_num}</div>
+          <div class="week-tile-count${day.count > 0 ? " has-bookings" : ""}">${day.count > 0 ? day.count + " booked" : "free"}</div>
+        `;
+        tile.addEventListener("click", () => {
+          dayDate.value = day.date;
+          loadDaySchedule();
+          loadWeekStrip();
+        });
+        weekStrip.appendChild(tile);
+      });
+    }
+
+    document.getElementById("weekPrev").addEventListener("click", () => {
+      weekStart.setDate(weekStart.getDate() - 7);
+      loadWeekStrip();
+    });
+    document.getElementById("weekNext").addEventListener("click", () => {
+      weekStart.setDate(weekStart.getDate() + 7);
+      loadWeekStrip();
     });
 
     const servicesList = document.getElementById("servicesList");
@@ -421,6 +525,48 @@
       });
       serviceForm.reset();
       loadServices();
+    });
+
+    // ---------- Schedule settings ----------
+    const settingsForm = document.getElementById("settingsForm");
+    const settingsMsg = document.getElementById("settingsMsg");
+
+    async function loadSettings() {
+      const res = await fetch("/api/dashboard/settings");
+      if (res.status === 401) { window.location.href = "/login.html"; return; }
+      const s = await res.json();
+      document.getElementById("settingsOpen").value = s.working_hours_start || "09:00";
+      document.getElementById("settingsClose").value = s.working_hours_end || "18:00";
+      document.getElementById("settingsDuration").value = String(s.slot_duration_minutes || 30);
+      document.getElementById("settingsCapacity").value = s.slot_capacity || 1;
+      document.getElementById("settingsReminderHours").value = s.reminder_hours_before || 2;
+    }
+
+    settingsForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      settingsMsg.textContent = "Saving...";
+      settingsMsg.style.color = "var(--slate)";
+
+      const res = await fetch("/api/dashboard/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          working_hours_start: document.getElementById("settingsOpen").value,
+          working_hours_end: document.getElementById("settingsClose").value,
+          slot_duration_minutes: document.getElementById("settingsDuration").value,
+          slot_capacity: document.getElementById("settingsCapacity").value,
+          reminder_hours_before: document.getElementById("settingsReminderHours").value
+        })
+      });
+
+      if (res.ok) {
+        settingsMsg.textContent = "✓ Saved";
+        settingsMsg.style.color = "var(--green)";
+        loadDaySchedule();
+      } else {
+        settingsMsg.textContent = "Could not save";
+        settingsMsg.style.color = "var(--red)";
+      }
     });
 
     async function load() {
@@ -492,7 +638,7 @@
     }
 
     document.getElementById("refresh").addEventListener("click", load);
-    checkAuth().then((ok) => { if (ok) { load(); loadServices(); loadDaySchedule(); loadAnalytics(); } });
+    checkAuth().then((ok) => { if (ok) { load(); loadServices(); loadDaySchedule(); loadWeekStrip(); loadAnalytics(); loadSettings(); } });
   </script>
 </body>
 </html>
