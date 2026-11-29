@@ -173,13 +173,26 @@
   }
   .stat-tile {
     background: var(--white);
-    border-radius: 10px;
+    border-radius: 12px;
     padding: 16px 14px;
     box-shadow: 0 1px 3px rgba(20, 33, 61, 0.06);
-    text-align: center;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 12px;
   }
-  .stat-tile .num { font-family: 'Poppins', sans-serif; font-weight: 800; font-size: 1.4rem; color: var(--orange); }
-  .stat-tile .label { font-size: 0.72rem; color: var(--slate); margin-top: 2px; }
+  .stat-tile .icon-badge {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+  }
+  .stat-tile .num { font-family: 'Poppins', sans-serif; font-weight: 800; font-size: 1.35rem; color: var(--navy); line-height: 1.1; }
+  .stat-tile .label { font-size: 0.72rem; color: var(--slate); margin-top: 1px; }
   .top-service-row { display: flex; justify-content: space-between; font-size: 0.85rem; padding: 6px 0; border-bottom: 1px solid #F1F2F5; }
   .top-service-row:last-child { border-bottom: none; }
 </style>
@@ -198,18 +211,18 @@
 
     <div class="table-card" style="margin-bottom:20px; padding:20px; display:flex; gap:24px; flex-wrap:wrap;">
       <div style="flex:1; min-width:200px;">
-        <h2 style="font-family:'Poppins',sans-serif; font-size:0.9rem; margin:0 0 8px;">By status</h2>
+        <h2 style="font-family:'Poppins',sans-serif; font-size:0.9rem; margin:0 0 8px;">📊 By status</h2>
         <div id="statusBreakdown"></div>
       </div>
       <div style="flex:1; min-width:200px;">
-        <h2 style="font-family:'Poppins',sans-serif; font-size:0.9rem; margin:0 0 8px;">Top services</h2>
+        <h2 style="font-family:'Poppins',sans-serif; font-size:0.9rem; margin:0 0 8px;">⭐ Top services</h2>
         <div id="topServices"></div>
       </div>
     </div>
 
     <div class="table-card" style="margin-bottom:20px; padding:20px;">
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
-        <h2 style="font-family:'Poppins',sans-serif; font-size:1rem; margin:0;">Day schedule</h2>
+        <h2 style="font-family:'Poppins',sans-serif; font-size:1rem; margin:0;">🗓️ Day schedule</h2>
         <div style="margin-left:auto; display:flex; gap:8px; align-items:center;">
           <button id="dayPrev" class="day-nav-btn">&larr;</button>
           <input type="date" id="dayDate" style="padding:7px 10px; border-radius:7px; border:1.5px solid #E5E7EB; font-family:'Lato',sans-serif;">
@@ -220,7 +233,8 @@
       <div id="daySchedule" style="display:flex; flex-direction:column; gap:1px; max-height:360px; overflow-y:auto; border:1px solid #EEF0F3; border-radius:8px;"></div>
     </div>
 
-    <div class="table-card">
+    <div class="table-card" style="padding-top:16px;">
+      <h2 style="font-family:'Poppins',sans-serif; font-size:1rem; margin:0 0 10px 20px;">📋 All bookings</h2>
       <table>
         <thead>
           <tr><th>Customer</th><th>Phone</th><th>Time</th><th>Status</th><th>Action</th></tr>
@@ -230,7 +244,7 @@
     </div>
 
     <div class="table-card" style="margin-top:20px; padding:20px;">
-      <h2 style="font-family:'Poppins',sans-serif; font-size:1rem; margin:0 0 4px;">Services</h2>
+      <h2 style="font-family:'Poppins',sans-serif; font-size:1rem; margin:0 0 4px;">💈 Services</h2>
       <p style="font-size:0.82rem; color:var(--slate); margin:0 0 14px;">Add the services customers can choose when booking. Leave empty to hide the service picker on your booking page.</p>
       <div id="servicesList" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;"></div>
       <form id="serviceForm" style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -279,10 +293,22 @@
       const a = await res.json();
 
       statsGrid.innerHTML = `
-        <div class="stat-tile"><div class="num">${a.total}</div><div class="label">All-time bookings</div></div>
-        <div class="stat-tile"><div class="num">${a.last_7_days}</div><div class="label">Last 7 days</div></div>
-        <div class="stat-tile"><div class="num">${a.last_30_days}</div><div class="label">Last 30 days</div></div>
-        <div class="stat-tile"><div class="num">${a.by_status.booking_cancelled || 0}</div><div class="label">Cancelled</div></div>
+        <div class="stat-tile">
+          <div class="icon-badge" style="background:var(--pale-orange);">📅</div>
+          <div><div class="num">${a.total}</div><div class="label">All-time bookings</div></div>
+        </div>
+        <div class="stat-tile">
+          <div class="icon-badge" style="background:#DCFCE7;">📈</div>
+          <div><div class="num">${a.last_7_days}</div><div class="label">Last 7 days</div></div>
+        </div>
+        <div class="stat-tile">
+          <div class="icon-badge" style="background:#E0E7FF;">🗓️</div>
+          <div><div class="num">${a.last_30_days}</div><div class="label">Last 30 days</div></div>
+        </div>
+        <div class="stat-tile">
+          <div class="icon-badge" style="background:#FEE2E2;">❌</div>
+          <div><div class="num">${a.by_status.booking_cancelled || 0}</div><div class="label">Cancelled</div></div>
+        </div>
       `;
 
       const statusBreakdown = document.getElementById("statusBreakdown");
