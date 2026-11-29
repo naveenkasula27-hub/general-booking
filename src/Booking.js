@@ -17,4 +17,7 @@ const bookingSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
+bookingSchema.index({ business: 1, createdAt: -1 });
+bookingSchema.index({ business: 1, appointment_at: 1 });
+
 export default mongoose.model("Booking", bookingSchema);

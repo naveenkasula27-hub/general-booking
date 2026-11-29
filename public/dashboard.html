@@ -38,7 +38,7 @@
     padding: 18px 20px;
     background: var(--navy);
   }
-  .topbar img { height: 26px; width: auto; filter: brightness(0) invert(1); }
+  .topbar img { height: 26px; width: auto; }
   .topbar h1 {
     font-family: 'Poppins', sans-serif;
     font-weight: 700;
@@ -118,6 +118,11 @@
   .week-tile.selected .week-tile-count { color: rgba(255,255,255,0.7); }
   .week-tile-count.has-bookings { color: var(--orange); font-weight: 700; }
   .week-tile.selected .week-tile-count.has-bookings { color: var(--amber); }
+  .week-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-bottom: 20px; }
+  @media (max-width: 500px) {
+    .week-strip { display: flex; overflow-x: auto; gap: 8px; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+    .week-strip .week-tile { flex: 0 0 72px; }
+  }
   table { width: 100%; border-collapse: collapse; }
   thead th {
     text-align: left;
@@ -189,7 +194,31 @@
   }
   footer a { color: var(--orange); text-decoration: none; font-weight: 600; }
   @media (max-width: 720px) {
-    table { display: block; overflow-x: auto; white-space: nowrap; }
+    table, tbody, tr, td { display: block; width: 100%; }
+    thead { display: none; }
+    tbody tr {
+      margin-bottom: 12px;
+      border: 1px solid #EEF0F3;
+      border-radius: 10px;
+      padding: 4px 0;
+    }
+    tbody tr:last-child { margin-bottom: 0; }
+    tbody td {
+      border-bottom: none;
+      padding: 6px 16px;
+    }
+    tbody td::before {
+      content: attr(data-label);
+      display: block;
+      font-family: 'Poppins', sans-serif;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--slate);
+      margin-bottom: 2px;
+    }
+    tbody td[data-label=""]::before, tbody td:not([data-label])::before { content: none; }
   }
   .stats-grid {
     display: grid;
@@ -226,7 +255,7 @@
 <body>
   <div class="page">
     <div class="topbar">
-      <img src="/images/uww-logo-header.png" alt="UnityWebWorks">
+      <img src="/images/uww-logo-header-white.png" alt="UnityWebWorks">
       <h1>&middot; Owner dashboard <span class="biz-name" id="bizName"></span></h1>
       <div class="spacer"></div>
       <button id="refresh">Refresh</button>
@@ -254,7 +283,7 @@
           <button id="weekNext" class="day-nav-btn">&rarr;</button>
         </div>
       </div>
-      <div id="weekStrip" style="display:grid; grid-template-columns:repeat(7, 1fr); gap:8px; margin-bottom:20px;"></div>
+      <div id="weekStrip" class="week-strip"></div>
 
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
         <h2 style="font-family:'Poppins',sans-serif; font-size:1rem; margin:0;">🗓️ Day schedule</h2>
@@ -276,6 +305,9 @@
         </thead>
         <tbody id="rows"></tbody>
       </table>
+      <div style="text-align:center; padding:14px 0 4px;">
+        <button id="loadMoreBtn" type="button" style="display:none; padding:9px 20px; border-radius:8px; border:1.5px solid #E5E7EB; background:var(--white); color:var(--navy); font-family:'Poppins',sans-serif; font-weight:600; font-size:0.85rem; cursor:pointer;">Load more</button>
+      </div>
     </div>
 
     <div class="table-card card-services" style="margin-top:20px; padding:20px;">
@@ -623,75 +655,90 @@
       }
     });
 
-    async function load() {
-      const res = await fetch("/api/dashboard/bookings");
+    const BOOKINGS_PAGE_SIZE = 50;
+    let bookingsSkip = 0;
+    const loadMoreBtn = document.getElementById("loadMoreBtn");
+
+    function renderBookingRow(b) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td data-label="Customer">${b.customer_name}${b.service_name ? `<br><span style="color:var(--orange); font-size:0.78rem; font-weight:600;">${b.service_name}</span>` : ""}${b.staff_name ? `<br><span style="color:var(--slate); font-size:0.78rem;">${b.staff_name}</span>` : ""}</td>
+        <td data-label="Phone">${b.customer_phone}${b.customer_email ? `<br><span style="color:var(--slate); font-size:0.78rem;">${b.customer_email}</span>` : ""}</td>
+        <td data-label="Time">${b.appointment_time}</td>
+        <td data-label="Status"><span class="pill pill-${b.status}">${b.status.replace(/_/g, " ")}</span></td>
+      `;
+      const actionTd = document.createElement("td");
+      actionTd.setAttribute("data-label", "Action");
+
+      if (b.status === "cancellation_requested") {
+        const approveBtn = document.createElement("button");
+        approveBtn.className = "approve-btn";
+        approveBtn.textContent = "Approve";
+        approveBtn.addEventListener("click", async () => {
+          await fetch(`/api/dashboard/bookings/${b._id}/approve-cancellation`, { method: "PATCH" });
+          load();
+        });
+
+        const rejectBtn = document.createElement("button");
+        rejectBtn.className = "reject-btn";
+        rejectBtn.textContent = "Keep booking";
+        rejectBtn.addEventListener("click", async () => {
+          await fetch(`/api/dashboard/bookings/${b._id}/reject-cancellation`, { method: "PATCH" });
+          load();
+        });
+
+        actionTd.appendChild(approveBtn);
+        actionTd.appendChild(rejectBtn);
+      } else {
+        const select = document.createElement("select");
+        STATUSES.forEach((s) => {
+          const opt = document.createElement("option");
+          opt.value = s;
+          opt.textContent = s.replace(/_/g, " ");
+          if (s === b.status) opt.selected = true;
+          select.appendChild(opt);
+        });
+        select.addEventListener("change", async () => {
+          await fetch(`/api/dashboard/bookings/${b._id}/status`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: select.value })
+          });
+          load();
+        });
+        actionTd.appendChild(select);
+      }
+
+      tr.appendChild(actionTd);
+      return tr;
+    }
+
+    async function load(reset = true) {
+      if (reset) bookingsSkip = 0;
+
+      const res = await fetch(`/api/dashboard/bookings?skip=${bookingsSkip}&limit=${BOOKINGS_PAGE_SIZE}`);
       if (res.status === 401) {
         window.location.href = "/login.html";
         return;
       }
-      const bookings = await res.json();
-      rows.innerHTML = "";
+      const data = await res.json();
+      const bookings = data.bookings || [];
 
-      if (bookings.length === 0) {
+      if (reset) rows.innerHTML = "";
+
+      if (reset && bookings.length === 0) {
         rows.innerHTML = '<tr><td colspan="5" class="empty-state">No bookings yet.</td></tr>';
+        loadMoreBtn.style.display = "none";
         return;
       }
 
-      bookings.forEach((b) => {
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
-          <td>${b.customer_name}${b.service_name ? `<br><span style="color:var(--orange); font-size:0.78rem; font-weight:600;">${b.service_name}</span>` : ""}${b.staff_name ? `<br><span style="color:var(--slate); font-size:0.78rem;">${b.staff_name}</span>` : ""}</td>
-          <td>${b.customer_phone}${b.customer_email ? `<br><span style="color:var(--slate); font-size:0.78rem;">${b.customer_email}</span>` : ""}</td>
-          <td>${b.appointment_time}</td>
-          <td><span class="pill pill-${b.status}">${b.status.replace(/_/g, " ")}</span></td>
-        `;
-        const actionTd = document.createElement("td");
-
-        if (b.status === "cancellation_requested") {
-          const approveBtn = document.createElement("button");
-          approveBtn.className = "approve-btn";
-          approveBtn.textContent = "Approve";
-          approveBtn.addEventListener("click", async () => {
-            await fetch(`/api/dashboard/bookings/${b._id}/approve-cancellation`, { method: "PATCH" });
-            load();
-          });
-
-          const rejectBtn = document.createElement("button");
-          rejectBtn.className = "reject-btn";
-          rejectBtn.textContent = "Keep booking";
-          rejectBtn.addEventListener("click", async () => {
-            await fetch(`/api/dashboard/bookings/${b._id}/reject-cancellation`, { method: "PATCH" });
-            load();
-          });
-
-          actionTd.appendChild(approveBtn);
-          actionTd.appendChild(rejectBtn);
-        } else {
-          const select = document.createElement("select");
-          STATUSES.forEach((s) => {
-            const opt = document.createElement("option");
-            opt.value = s;
-            opt.textContent = s.replace(/_/g, " ");
-            if (s === b.status) opt.selected = true;
-            select.appendChild(opt);
-          });
-          select.addEventListener("change", async () => {
-            await fetch(`/api/dashboard/bookings/${b._id}/status`, {
-              method: "PATCH",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ status: select.value })
-            });
-            load();
-          });
-          actionTd.appendChild(select);
-        }
-
-        tr.appendChild(actionTd);
-        rows.appendChild(tr);
-      });
+      bookings.forEach((b) => rows.appendChild(renderBookingRow(b)));
+      bookingsSkip += bookings.length;
+      loadMoreBtn.style.display = data.hasMore ? "inline-block" : "none";
     }
 
-    document.getElementById("refresh").addEventListener("click", load);
+    loadMoreBtn.addEventListener("click", () => load(false));
+    document.getElementById("refresh").addEventListener("click", () => load());
     checkAuth().then((ok) => { if (ok) { load(); loadServices(); loadStaff(); loadDaySchedule(); loadWeekStrip(); loadAnalytics(); loadSettings(); } });
   </script>
 </body>

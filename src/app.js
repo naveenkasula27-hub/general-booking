@@ -304,26 +304,32 @@ app.get("/api/dashboard/week-schedule", requireAuth, async (req, res) => {
   }
 
   const [y, m, d] = start.split("-").map(Number);
-  const days = [];
+  const dayInfo = [];
   for (let i = 0; i < 7; i++) {
     const dayDate = new Date(y, m - 1, d + i);
     const dateStr = `${dayDate.getFullYear()}-${String(dayDate.getMonth() + 1).padStart(2, "0")}-${String(dayDate.getDate()).padStart(2, "0")}`;
     const dayStart = combineDateTime(dateStr, "00:00");
     const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+    dayInfo.push({ dateStr, dayDate, dayStart, dayEnd });
+  }
 
-    const count = await Booking.countDocuments({
-      business: business._id,
-      appointment_at: { $gte: dayStart, $lt: dayEnd },
-      status: { $ne: "booking_cancelled" }
-    });
+  // One query for the whole week instead of 7 separate round trips, one per day.
+  const weekStart = dayInfo[0].dayStart;
+  const weekEnd = dayInfo[6].dayEnd;
+  const bookings = await Booking.find(
+    { business: business._id, appointment_at: { $gte: weekStart, $lt: weekEnd }, status: { $ne: "booking_cancelled" } },
+    { appointment_at: 1 }
+  );
 
-    days.push({
+  const days = dayInfo.map(({ dateStr, dayDate, dayStart, dayEnd }) => {
+    const count = bookings.filter((b) => b.appointment_at >= dayStart && b.appointment_at < dayEnd).length;
+    return {
       date: dateStr,
       weekday: dayDate.toLocaleDateString("en-IN", { weekday: "short" }),
       day_num: dayDate.getDate(),
       count
-    });
-  }
+    };
+  });
 
   res.json(days);
 });
@@ -412,8 +418,16 @@ app.delete("/api/dashboard/staff/:id", requireAuth, async (req, res) => {
 });
 
 app.get("/api/dashboard/bookings", requireAuth, async (req, res) => {
-  const bookings = await Booking.find({ business: req.businessId }).sort({ createdAt: -1 });
-  res.json(bookings);
+  const limit = Math.min(parseInt(req.query.limit, 10) || 50, 200);
+  const skip = Math.max(parseInt(req.query.skip, 10) || 0, 0);
+
+  const bookings = await Booking.find({ business: req.businessId })
+    .sort({ createdAt: -1 })
+    .skip(skip)
+    .limit(limit + 1);
+
+  const hasMore = bookings.length > limit;
+  res.json({ bookings: bookings.slice(0, limit), hasMore });
 });
 
 app.patch("/api/dashboard/bookings/:id/status", requireAuth, async (req, res) => {
